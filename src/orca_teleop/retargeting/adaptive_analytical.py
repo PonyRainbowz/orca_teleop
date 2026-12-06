@@ -425,15 +425,21 @@ class AdaptiveAnalyticalRetargeter:
             return None
 
         finger_phys_deg = np.rad2deg(qpos_phys)
+        # The right hand's wrist_angle_degrees is negated (the Quest's convention); clamp the
+        # joint value that goes out, after that sign, to the joint's range.
+        wrist_side_sign = 1.0 if self.hand_type == "left" else -1.0
         wrist_phys_deg = float(
-            np.clip(target_pose.wrist_angle_degrees, self._wrist_lower_deg, self._wrist_upper_deg)
+            np.clip(
+                wrist_side_sign * target_pose.wrist_angle_degrees,
+                self._wrist_lower_deg,
+                self._wrist_upper_deg,
+            )
         )
-        wrist_signed = wrist_phys_deg if self.hand_type == "left" else -wrist_phys_deg
 
         return OrcaJointPositions(
             {
                 **dict(zip(self._finger_joint_ids, finger_phys_deg, strict=True)),
-                self._wrist_joint_id: wrist_signed,
+                self._wrist_joint_id: wrist_phys_deg,
             }
         )
 

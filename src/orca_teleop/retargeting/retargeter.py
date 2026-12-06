@@ -433,8 +433,15 @@ class Retargeter:
         # Step 2: normalize into the local canonical hand frame
         normalized = retargeter_utils.get_normalized_local_manohand_joint_pos(joints, source)
 
+        # The right hand's wrist_angle_degrees is negated (the Quest's convention); clamp the
+        # joint value that goes out, after that sign, to the joint's range.
+        wrist_side_sign = 1.0 if cfg.hand_type == "left" else -1.0
         wrist_phys_deg = float(
-            np.clip(target_pose.wrist_angle_degrees, cfg.wrist_limit_lower, cfg.wrist_limit_upper)
+            np.clip(
+                wrist_side_sign * target_pose.wrist_angle_degrees,
+                cfg.wrist_limit_lower,
+                cfg.wrist_limit_upper,
+            )
         )
 
         # Step 3: calibration window — collect frames only, emit nothing yet
@@ -456,10 +463,9 @@ class Retargeter:
 
         # Step 6: assemble the action (the model's joint zero is the hand's)
         finger_phys_deg = finger_urdf_deg
-        wrist_signed = wrist_phys_deg if cfg.hand_type == "left" else -wrist_phys_deg
         return OrcaJointPositions(
             {
                 **dict(zip(cfg.finger_joint_ids, finger_phys_deg, strict=True)),
-                cfg.wrist_joint_id: wrist_signed,
+                cfg.wrist_joint_id: wrist_phys_deg,
             }
         )

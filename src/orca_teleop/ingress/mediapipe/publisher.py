@@ -17,6 +17,9 @@ Usage::
 
     # Also record the session (raw frames + landmarks) for offline replay
     python -m orca_teleop.ingress.mediapipe.publisher --record recordings/thumb-01
+
+    # Also send the wrist angle (relative to the first hand seen; `z` in the video re-zeroes)
+    python -m orca_teleop.ingress.mediapipe.publisher --wrist --show-video
 """
 
 from __future__ import annotations
@@ -39,6 +42,7 @@ from orca_teleop.constants import (
 )
 from orca_teleop.ingress import hand_stream_pb2, hand_stream_pb2_grpc
 from orca_teleop.ingress.landmark_recording import LandmarkRecorder
+from orca_teleop.ingress.mediapipe.wrist import WristFlexionEstimator
 from orca_teleop.utils import RateTicker
 
 _HAND_CONNECTIONS = [
@@ -94,6 +98,7 @@ class MediaPipePublisher:
         camera_size: tuple[int, int] | None = None,
         capture_fps: float = DEFAULT_CAMERA_FPS,
         record_dir: str | None = None,
+        wrist: bool = False,
     ) -> None:
         self._server_address = server_address
         self._handedness = handedness.lower()
@@ -105,6 +110,10 @@ class MediaPipePublisher:
         self._record_dir = record_dir
         self._recorder: LandmarkRecorder | None = None
         self._frame_by_timestamp: dict[int, int] = {}
+        # Wrist flexion (degrees, + towards the palm) from the palm's turn since the zero pose
+        self._wrist = WristFlexionEstimator(self._handedness) if wrist else None
+        self._wrist_rezero = False
+        self._latest_wrist_deg = 0.0
 
         # MediaPipe setup
         mediapipe_task_path = os.path.join(
@@ -153,8 +162,18 @@ class MediaPipePublisher:
             score = result.handedness[0][0].score
             self._recorder.add_landmarks(frame, keypoints, image, detected_hand, score)
 
+        wrist_deg = 0.0
+        if self._wrist is not None:
+            with self._lock:
+                rezero, self._wrist_rezero = self._wrist_rezero, False
+            if rezero:
+                self._wrist.reset()
+                logger.info("Wrist re-zeroed: this pose is now the straight wrist")
+            wrist_deg = self._wrist.update(keypoints)
+
         with self._lock:
             self._latest_keypoints = keypoints
+            self._latest_wrist_deg = wrist_deg
             self._latest_capture_ns = timestamp_ms * 1_000_000  # MediaPipe's stamp = capture time
             self._fresh = True
             if self._show_video:
@@ -169,13 +188,22 @@ class MediaPipePublisher:
                     continue
                 kp = self._latest_keypoints.copy()
                 capture_ns = self._latest_capture_ns
+                wrist_deg = self._latest_wrist_deg
                 self._fresh = False
 
             yield hand_stream_pb2.HandFrame(
                 keypoints=kp.ravel().tolist(),
                 handedness=self._handedness,
                 timestamp_ns=capture_ns,
+                # The retargeter negates a right hand's wrist_angle_degrees (the Quest's
+                # convention), so send the flexion such that the wrist joint gets +flexion.
+                wrist_angle_degrees=wrist_deg if self._handedness == "left" else -wrist_deg,
             )
+
+    def rezero_wrist(self) -> None:
+        """Take the next hand seen as the straight wrist."""
+        with self._lock:
+            self._wrist_rezero = True
 
     def run(self) -> None:
         """Open the webcam, connect to the server, and stream until interrupted."""
@@ -269,8 +297,11 @@ class MediaPipePublisher:
 
                 if self._show_video:
                     self._display_frame()
-                    if cv2.waitKey(1) & 0xFF == ord("q"):
+                    key = cv2.waitKey(1) & 0xFF
+                    if key == ord("q"):
                         break
+                    if key == ord("z") and self._wrist is not None:
+                        self.rezero_wrist()
 
                 if stream_future.done():
                     raise RuntimeError(
@@ -313,9 +344,18 @@ class MediaPipePublisher:
                 return
             frame = self._latest_frame.copy()
             image_landmarks = self._latest_image_landmarks
+            wrist_deg = self._latest_wrist_deg
 
         if image_landmarks:
             _draw_hand_landmarks(frame, image_landmarks)
+        if self._wrist is not None:
+            text = (
+                f"wrist {wrist_deg:+.0f} deg   z: re-zero"
+                if self._wrist.zeroed
+                else "wrist: show the hand, wrist straight"
+            )
+            cv2.putText(frame, text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 4)
+            cv2.putText(frame, text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
 
         cv2.imshow("MediaPipe Publisher", frame)
 
@@ -373,6 +413,12 @@ def main() -> None:
         help="Also record raw frames and landmarks into DIR (must be new or empty)",
     )
     parser.add_argument(
+        "--wrist",
+        action="store_true",
+        help="Also send the wrist angle: the palm's turn since the first hand seen (forearm "
+        "kept still); with --show-video, z re-zeroes it",
+    )
+    parser.add_argument(
         "--log-level",
         default="INFO",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
@@ -402,6 +448,7 @@ def main() -> None:
         camera_size=camera_size,
         capture_fps=args.capture_fps,
         record_dir=args.record,
+        wrist=args.wrist,
     )
     publisher.run()
 

@@ -34,9 +34,8 @@ def _default_model_path(hand_type: str, version: str) -> str:
 # The real hand's look: black prints, tower and palm skin; white silicone finger skins.
 HAND_RGBA = np.array([0.07, 0.07, 0.08, 1.0])
 SKIN_RGBA = np.array([0.94, 0.94, 0.92, 1.0])
-# The viewer always shows the wrist straight (wrist joint -> middle MCP in line with the
-# forearm), whatever is commanded; the webcam never sets the wrist anyway. A Quest's
-# wrist angle is not shown.
+# Unless show_wrist, the viewer shows the wrist straight (wrist joint -> middle MCP in line
+# with the forearm), whatever is commanded; the webcam sets the wrist only with --wrist.
 STRAIGHT_WRIST_DEG = 3.0
 
 
@@ -73,8 +72,10 @@ class OrcaHandUrdfVizSink(RobotSink):
         urdf_path: str | None = None,
         rate_hz: float = 90.0,
         open_browser: bool = True,
+        show_wrist: bool = False,
     ) -> None:
         self._hand_type = hand_type
+        self._show_wrist = show_wrist
         self._version = version
         self._model_path = model_path
         self._urdf_path = urdf_path
@@ -112,8 +113,7 @@ class OrcaHandUrdfVizSink(RobotSink):
         hand = OrcaHand(model_path)
         if hand.config.type != self._hand_type:
             raise ValueError(
-                f"Model hand type {hand.config.type!r} does not match sink hand "
-                f"{self._hand_type!r}"
+                f"Model hand type {hand.config.type!r} does not match sink hand {self._hand_type!r}"
             )
         self._hand = hand
         self._urdf_path = urdf_path
@@ -212,7 +212,7 @@ class OrcaHandUrdfVizSink(RobotSink):
             value_deg = float(
                 position_data.get(joint_id, self._hand.config.neutral_position[joint_id])
             )
-            if joint_id == "wrist":
+            if joint_id == "wrist" and not self._show_wrist:
                 value_deg = STRAIGHT_WRIST_DEG
             qpos[q_idx] = np.deg2rad(value_deg)
         return qpos

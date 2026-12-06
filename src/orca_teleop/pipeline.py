@@ -930,6 +930,7 @@ def _mediapipe_publisher(
     show_video: bool,
     camera_index: int = 0,
     record_dir: str | None = None,
+    wrist: bool = False,
 ) -> None:
     """Entry point for the MediaPipe publisher."""
     from orca_teleop.ingress.mediapipe.publisher import MediaPipePublisher
@@ -956,6 +957,7 @@ def _mediapipe_publisher(
         show_video=show_video,
         camera_index=camera_index,
         record_dir=record_dir,
+        wrist=wrist,
     )
     publisher.run()
 
@@ -1013,6 +1015,7 @@ def run_local(
     retargeter_config_path: str | None = None,
     camera_index: int = 0,
     record_dir: str | None = None,
+    wrist: bool = False,
 ) -> None:
     """Run ``run()`` plus a local MediaPipe publisher for one-command teleop.
     Useful for prototyping.
@@ -1022,7 +1025,7 @@ def run_local(
     # Start the publisher in a child process so the webcam doesn't fight with main thread
     publisher_process = multiprocessing.Process(
         target=_mediapipe_publisher,
-        args=(port, handedness, confidence, show_video, camera_index, record_dir),
+        args=(port, handedness, confidence, show_video, camera_index, record_dir, wrist),
         name="mediapipe-publisher",
         daemon=True,
     )

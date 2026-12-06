@@ -70,6 +70,12 @@ def _common_parser(description: str) -> argparse.ArgumentParser:
     )
     parser.add_argument("--show-video", action="store_true", help="Show the webcam feed")
     parser.add_argument(
+        "--wrist",
+        action="store_true",
+        help="Webcam: also drive the wrist, from the palm's turn since the first hand seen "
+        "(keep the forearm still); with --show-video, z re-zeroes it",
+    )
+    parser.add_argument(
         "--camera-index", type=int, default=0, help="OpenCV camera index (default: 0)"
     )
     parser.add_argument(
@@ -116,6 +122,7 @@ def _run_mediapipe(args, handedness: str, common: dict) -> None:
         show_video=args.show_video,
         camera_index=args.camera_index,
         record_dir=args.record,
+        wrist=args.wrist,
         **common,
     )
 
@@ -281,5 +288,6 @@ def teleop_urdf(argv: list[str] | None = None) -> None:
         urdf_path=args.urdf_path,
         rate_hz=args.rate_hz,
         open_browser=not args.no_browser,
+        show_wrist=args.wrist,
     )
     _launch(args, sink, handedness)
