@@ -512,8 +512,11 @@ class AdaptiveAnalyticalRetargeter:
         self._model_q_indices: list[int] = []
         missing = []
         for jid in self._finger_joint_ids:
-            urdf_suffix = self._joint_aliases.get(jid, jid)
-            urdf_joint_name = f"{self.hand_type}_{urdf_suffix}"
+            # An alias applies only where the URDF has its joint: the v1 URDF keeps the
+            # config's own name (thumb_pip), which an alias meant for another model breaks.
+            urdf_joint_name = f"{self.hand_type}_{self._joint_aliases.get(jid, jid)}"
+            if urdf_joint_name not in model_joint_names:
+                urdf_joint_name = f"{self.hand_type}_{jid}"
             try:
                 self._model_q_indices.append(model_joint_names.index(urdf_joint_name))
             except ValueError:
