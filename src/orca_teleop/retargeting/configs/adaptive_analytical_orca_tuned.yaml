@@ -87,8 +87,14 @@ retarget:
     y: 0.0
     z: 0.0
 
-# v1 models: the URDF has no fingertip frames, so tip_offset_m places the fingertip in
-# the last segment's link frame (the hand-measured offsets teleop used before v2.1).
+# v1 models, for finger_landmarks: anatomical (the human's MCP and PIP landmarks): each
+# finger's pip and dip are its MCP and PIP joint frames ({side}_{digit}_mp and _ip; the
+# thumb's _ip and _dp sit at its MCP-like and IP joints).
+# tip_offset_m is in the {side}_{digit}_fingertip frame and moves its point to
+# the end of the last segment, on the segment's axis: the hand-measured fingertip, 30.5 mm
+# (thumb), 43.3 mm (index), 45.3 mm (middle, ring) and 38.3 mm (pinky) out along that
+# segment from its joint. The fingertip frame itself sits 25 mm (thumb) or 35 mm out, 3 or
+# 9 mm off the axis, so these offsets are the measured lengths less that frame's place.
 robot_frames:
   right:
     palm: right_palm
@@ -98,31 +104,31 @@ robot_frames:
         pip: right_thumb_ip
         dip: right_thumb_dp
         tip: right_thumb_fingertip
-        tip_offset_m: [0.0, 0.0, 0.0305]
+        tip_offset_m: [0.003, 0.0, 0.0055]
       index:
         base: right_index_mp
-        pip: right_index_pip
+        pip: right_index_mp
         dip: right_index_ip
         tip: right_index_fingertip
-        tip_offset_m: [0.0, 0.0, 0.0433]
+        tip_offset_m: [0.009, 0.0, 0.0083]
       middle:
         base: right_middle_mp
-        pip: right_middle_pip
+        pip: right_middle_mp
         dip: right_middle_ip
         tip: right_middle_fingertip
-        tip_offset_m: [0.0, 0.0, 0.0453]
+        tip_offset_m: [0.009, 0.0, 0.0103]
       ring:
         base: right_ring_mp
-        pip: right_ring_pip
+        pip: right_ring_mp
         dip: right_ring_ip
         tip: right_ring_fingertip
-        tip_offset_m: [0.0, 0.0, 0.0453]
+        tip_offset_m: [0.009, 0.0, 0.0103]
       pinky:
         base: right_pinky_mp
-        pip: right_pinky_pip
+        pip: right_pinky_mp
         dip: right_pinky_ip
         tip: right_pinky_fingertip
-        tip_offset_m: [0.0, 0.0, 0.0383]
+        tip_offset_m: [0.009, 0.0, 0.0033]
   left:
     palm: left_palm
     fingers:
@@ -131,31 +137,31 @@ robot_frames:
         pip: left_thumb_ip
         dip: left_thumb_dp
         tip: left_thumb_fingertip
-        tip_offset_m: [0.0, 0.0, 0.0305]
+        tip_offset_m: [-0.003, 0.0, 0.0055]
       index:
         base: left_index_mp
-        pip: left_index_pip
+        pip: left_index_mp
         dip: left_index_ip
         tip: left_index_fingertip
-        tip_offset_m: [0.0, 0.0, 0.0433]
+        tip_offset_m: [-0.009, 0.0, 0.0083]
       middle:
         base: left_middle_mp
-        pip: left_middle_pip
+        pip: left_middle_mp
         dip: left_middle_ip
         tip: left_middle_fingertip
-        tip_offset_m: [0.0, 0.0, 0.0453]
+        tip_offset_m: [-0.009, 0.0, 0.0103]
       ring:
         base: left_ring_mp
-        pip: left_ring_pip
+        pip: left_ring_mp
         dip: left_ring_ip
         tip: left_ring_fingertip
-        tip_offset_m: [0.0, 0.0, 0.0453]
+        tip_offset_m: [-0.009, 0.0, 0.0103]
       pinky:
         base: left_pinky_mp
-        pip: left_pinky_pip
+        pip: left_pinky_mp
         dip: left_pinky_ip
         tip: left_pinky_fingertip
-        tip_offset_m: [0.0, 0.0, 0.0383]
+        tip_offset_m: [-0.009, 0.0, 0.0033]
 
 # v2 models (orcahand_description with the v2.1 shapes and tip/pad frames): every point
 # is a frame of the model. Each finger's palm side base is the frame at its spread joint

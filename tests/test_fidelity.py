@@ -204,3 +204,40 @@ def test_swapping_the_thumb_base_joints_fails(clip_replay):
     swapped = np.clip(swapped, lo, hi)
     score = _score(data, retargeter, swapped, gaps)
     assert min(row["success_pct"] for row in score["pinch"].values()) < 80.0
+
+
+def test_a_v1_hand_bends_each_finger_where_the_human_does():
+    """On v1, the human's knuckle bend goes to the robot's MCP, not to its last joint.
+
+    The v1 frame map once paired the human's MCP and PIP landmarks with two frames at the
+    robot's PIP joint, so a bend at the knuckle came out at the robot's PIP.
+    """
+    try:
+        from orca_teleop.utils import default_urdf_path
+
+        default_urdf_path("right", "v1")
+    except (FileNotFoundError, ValueError) as err:
+        pytest.skip(f"no v1 hand model: {err}")
+    import orca_core
+    from orca_core import OrcaJointPositions
+
+    from orca_teleop.retargeting.adaptive_analytical import AdaptiveAnalyticalRetargeter
+
+    saved = OrcaJointPositions._default_joint_ids
+    try:
+        model = pathlib.Path(orca_core.__file__).parent / "models/v1/orcahand-right/config.yaml"
+        retargeter = AdaptiveAnalyticalRetargeter(
+            hand_config_path=str(model), urdf_path=None, config_path=None
+        )
+        world = np.load(CLIP)["world"]
+        q = _replay(retargeter, world)
+    finally:
+        OrcaJointPositions._default_joint_ids = saved
+    ids = list(retargeter._finger_joint_ids)
+    human = fidelity.human_joint_angles(world)
+    ok = np.all(np.isfinite(q), axis=1)
+    for finger in ("index", "middle", "ring", "pinky"):
+        for joint in ("mcp", "pip"):
+            jid = f"{finger}_{joint}"
+            corr = np.corrcoef(human[jid][ok], q[ok, ids.index(jid)])[0, 1]
+            assert corr >= 0.8, (jid, corr)
